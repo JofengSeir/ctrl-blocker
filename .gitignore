@@ -1,0 +1,12 @@
+# Local native build outputs
+native/CtrlBlockerHelper.exe
+native/com.ctrlblocker.helper.json
+native/helper.log
+
+# Local agent notes
+AGENTS.md
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.user

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ctrl Blocker 测试页</title>
+  <style>
+    body { font: 15px/1.6 system-ui, 'Microsoft YaHei', sans-serif; margin: 28px; max-width: 860px; }
+    h1 { font-size: 22px; }
+    textarea { width: 100%; height: 90px; font: 15px/1.6 system-ui, sans-serif; }
+    #log { white-space: pre-wrap; padding: 12px; border: 1px solid #ccd4e0; border-radius: 8px; background: #f6f8fb; min-height: 48px; }
+    .hint { color: #556173; }
+    button { font: inherit; padding: 6px 12px; margin: 6px 0 12px; }
+    .scrollbox { height: 120px; overflow: auto; border: 1px solid #ccd4e0; padding: 8px; margin: 8px 0 14px; }
+    .scrollbox .tall { height: 600px; }
+    .stats { display: flex; flex-wrap: wrap; gap: 18px; margin: 8px 0; }
+  </style>
+</head>
+<body>
+  <h1>Ctrl Blocker 测试页</h1>
+  <p><strong>先开启本页游戏模式</strong>：点下面的「申请游戏模式」再在弹窗点允许，或直接点扩展图标 →「开启游戏模式」。未开启时所有 Ctrl 快捷键都按浏览器默认处理。</p>
+  <p>游戏模式下按住 Ctrl 再按 W / A / S / D / Q / E / R / F / G / Z / H、空格、Tab、方向键、1–9；Ctrl+滚轮；Ctrl+点击链接。页面仍会收到这些事件，但 defaultPrevented 为 true。Ctrl+C / V、F5 等日常快捷键不受影响。</p>
+  <button id="fullscreen" type="button">进入全屏（测试 Keyboard Lock）</button>
+  <button id="requestGameMode" type="button">申请游戏模式（window.requestCtrlBlockerGameMode）</button>
+  <div class="stats">
+    <span>Ctrl 键盘事件：<strong id="keyCount">0</strong></span>
+    <span>Ctrl 滚轮事件：<strong id="wheelCount">0</strong></span>
+    <span>Ctrl 点击事件：<strong id="clickCount">0</strong></span>
+    <span>最近事件 defaultPrevented：<strong id="prevented">-</strong></span>
+    <span>选区长度：<strong id="selection">0</strong></span>
+    <span>devicePixelRatio：<strong id="dpr">-</strong></span>
+    <span>页面缩放：<strong id="zoom">-</strong></span>
+    <span>键盘锁：<strong id="keyboardLock">-</strong></span>
+    <span>游戏模式 API：<strong id="apiStatus">-</strong></span>
+    <span>申请状态：<strong id="modeStatus">-</strong></span>
+  </div>
+  <div id="log">尚未收到 Ctrl 相关事件。</div>
+  <p><a id="link" href="https://example.com/" target="_blank" rel="noopener">Ctrl+点击这个链接测试新标签</a></p>
+  <div id="scrollbox" class="scrollbox"><div class="tall">普通滚轮应该还能滚动这个区域；Ctrl+滚轮不应该缩放页面。</div></div>
+  <p class="hint">游戏模式下 Ctrl+C / V 仍可用于输入框；Ctrl+A / S / Z 属于游戏键，会被拦。</p>
+  <textarea id="editor" aria-label="测试输入框">在这里试试 Ctrl+A、Ctrl+C、Ctrl+V。</textarea>
+  <script>
+    const logEl = document.getElementById('log');
+    const keyCountEl = document.getElementById('keyCount');
+    const wheelCountEl = document.getElementById('wheelCount');
+    const clickCountEl = document.getElementById('clickCount');
+    const preventedEl = document.getElementById('prevented');
+    const selectionEl = document.getElementById('selection');
+    const dprEl = document.getElementById('dpr');
+    const zoomEl = document.getElementById('zoom');
+    const keyboardLockEl = document.getElementById('keyboardLock');
+    const apiStatusEl = document.getElementById('apiStatus');
+    const modeStatusEl = document.getElementById('modeStatus');
+    let keys = 0, wheels = 0, clicks = 0;
+    const baseDpr = window.devicePixelRatio;
+    function log(msg, e) { logEl.textContent = msg; preventedEl.textContent = e.defaultPrevented ? 'true' : 'false'; }
+    window.addEventListener('keydown', (e) => { if (!e.ctrlKey) return; keys += 1; keyCountEl.textContent = String(keys); log('keydown | key=' + e.key + ' | ctrl=' + e.ctrlKey, e); }, true);
+    window.addEventListener('keyup', (e) => { if (!e.ctrlKey) return; keys += 1; keyCountEl.textContent = String(keys); log('keyup | key=' + e.key + ' | ctrl=' + e.ctrlKey, e); }, true);
+    window.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; wheels += 1; wheelCountEl.textContent = String(wheels); log('wheel | ctrl=' + e.ctrlKey + ' | deltaY=' + e.deltaY, e); }, { capture: true, passive: true });
+    window.addEventListener('click', (e) => { if (!e.ctrlKey) return; clicks += 1; clickCountEl.textContent = String(clicks); log('click | ctrl=' + e.ctrlKey, e); }, true);
+    setInterval(() => {
+      selectionEl.textContent = String(window.getSelection().toString().length);
+      dprEl.textContent = String(window.devicePixelRatio);
+      zoomEl.textContent = String(Math.round((window.devicePixelRatio / baseDpr) * 100)) + '%';
+      keyboardLockEl.textContent = document.documentElement.dataset.ctrlBlockerKeyboardLock || '-';
+      apiStatusEl.textContent = typeof window.requestCtrlBlockerGameMode === 'function' ? 'function' : 'missing';
+    }, 250);
+    document.getElementById('requestGameMode').addEventListener('click', () => {
+      if (typeof window.requestCtrlBlockerGameMode === 'function') {
+        window.requestCtrlBlockerGameMode();
+        modeStatusEl.textContent = '已发送申请：请在弹窗点「允许」，或点扩展图标 →「开启游戏模式」';
+      } else {
+        modeStatusEl.textContent = 'API 不可用（等待 page-api.js 注入）';
+      }
+    });
+    document.getElementById('fullscreen').addEventListener('click', () => {
+      document.documentElement.requestFullscreen().catch(() => {});
+    });
+  </script>
+</body>
+</html>

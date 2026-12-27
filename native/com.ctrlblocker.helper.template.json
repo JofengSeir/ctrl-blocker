@@ -1,0 +1,7 @@
+{
+  "name": "com.ctrlblocker.helper",
+  "description": "Ctrl Blocker native keyboard helper",
+  "path": "",
+  "type": "stdio",
+  "allowed_origins": []
+}

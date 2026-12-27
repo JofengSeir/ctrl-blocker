@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ctrl Blocker</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <h1>Ctrl Blocker</h1>
+    <label class="row">
+      <span class="copy"><strong>游戏模式拦截</strong></span>
+      <input id="enabled" type="checkbox" role="switch" checked>
+    </label>
+    <p id="status" class="status" data-state="on">已开启</p>
+    <div class="allowed-head">当前页</div>
+    <div id="grantStatus" class="allowed">检查中…</div>
+    <div class="grant-actions">
+      <button id="enableSite" type="button" hidden>开启游戏模式</button>
+      <button id="allowGrant" type="button" hidden>允许</button>
+      <button id="denyGrant" type="button" hidden>拒绝</button>
+      <button id="revokeGrant" type="button" hidden>关闭游戏模式</button>
+    </div>
+    <p class="note">仅当前页有效，刷新或跳转后失效。Ctrl+C / V、F5 不受影响。</p>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
