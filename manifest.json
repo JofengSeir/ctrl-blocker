@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Ctrl Blocker",
-  "version": "2.6.2",
+  "version": "2.6.3",
   "description": "默认不拦截网页；仅在当前页获得一次性游戏模式许可（网页申请允许或 popup 主动开启）后，拦常规游戏按键的 Ctrl 组合与 Ctrl 滚轮/点击，Ctrl+C/V/F5 保留。",
   "permissions": [
     "storage",

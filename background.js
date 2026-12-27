@@ -134,11 +134,13 @@ async function forwardBlockedKey(msg) {
 
 let lastPopupAttempt = 0;
 let requestPopupWindowId = null;
+let requestPopupTargetTabId = null;
 
 async function autoOpenRequestPopup(tabId) {
   const now = Date.now();
   if (now - lastPopupAttempt < 1200) return;
   lastPopupAttempt = now;
+  const popupUrl = chrome.runtime.getURL('popup.html') + '?requestTabId=' + encodeURIComponent(String(tabId));
   let windowId = null;
   try { const tab = await chrome.tabs.get(tabId); windowId = tab ? tab.windowId : null; } catch (_) {}
   try {
@@ -150,20 +152,32 @@ async function autoOpenRequestPopup(tabId) {
       } catch (_) {}
     }
   } catch (_) {}
-  // Fallback when openPopup needs a gesture: a standalone extension window that targets this tab.
+  // Fallback when openPopup needs a gesture: keep one extension window, but retarget it for each request.
   try {
     if (requestPopupWindowId !== null) {
-      try { await chrome.windows.update(requestPopupWindowId, { focused: true }); return; }
-      catch (_) { requestPopupWindowId = null; }
+      if (requestPopupTargetTabId !== tabId) {
+        const [popupTab] = await chrome.tabs.query({ windowId: requestPopupWindowId, active: true });
+        if (!popupTab) throw new Error('Request popup tab is unavailable');
+        await chrome.tabs.update(popupTab.id, { url: popupUrl });
+      }
+      await chrome.windows.update(requestPopupWindowId, { focused: true });
+      requestPopupTargetTabId = tabId;
+      return;
     }
+  } catch (_) {
+    requestPopupWindowId = null;
+    requestPopupTargetTabId = null;
+  }
+  try {
     const created = await chrome.windows.create({
-      url: chrome.runtime.getURL('popup.html') + '?requestTabId=' + encodeURIComponent(String(tabId)),
+      url: popupUrl,
       type: 'popup',
       width: 420,
       height: 620,
       focused: true
     });
     requestPopupWindowId = created && typeof created.id === 'number' ? created.id : null;
+    requestPopupTargetTabId = requestPopupWindowId === null ? null : tabId;
   } catch (_) {}
 }
 
@@ -222,7 +236,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   if (msg.type === 'contentReady') {
     if (sender.tab && sender.frameId === 0 && port) {
-      try { port.postMessage({ type: 'log', text: 'content ready v' + msg.version + ' ' + (msg.href || '') }); } catch (_) {}
+      // Do not persist page URLs: helper.log must not become a browsing history.
+      try { port.postMessage({ type: 'log', text: 'content ready v' + msg.version }); } catch (_) {}
     }
     return;
   }

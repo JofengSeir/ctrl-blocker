@@ -4,6 +4,7 @@ native/com.ctrlblocker.helper.json
 native/helper.log
 
 # Local agent notes
+.workbuddy/
 AGENTS.md
 
 # OS / editor

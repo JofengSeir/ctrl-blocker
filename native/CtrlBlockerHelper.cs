@@ -129,7 +129,6 @@ class CtrlBlockerHelper
 
     static readonly object stdoutLock = new object();
     static readonly object logLock = new object();
-    static int logWrites = 0;
     static readonly object relayLock = new object();
     static readonly string logPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "helper.log");
     static volatile bool enabled = false;
@@ -179,17 +178,10 @@ class CtrlBlockerHelper
         {
             lock (logLock)
             {
-                logWrites++;
-                if (logWrites == 1 || logWrites % 200 == 0)
-                {
-                    try
-                    {
-                        FileInfo fi = new FileInfo(logPath);
-                        if (fi.Exists && fi.Length > 256 * 1024) File.Delete(logPath);
-                    }
-                    catch { }
-                }
-                File.AppendAllText(logPath, DateTime.Now.ToString("HH:mm:ss.fff") + " " + msg + Environment.NewLine);
+                string entry = DateTime.Now.ToString("HH:mm:ss.fff") + " " + msg + Environment.NewLine;
+                FileInfo fi = new FileInfo(logPath);
+                if (fi.Exists && fi.Length + Encoding.UTF8.GetByteCount(entry) > 256 * 1024) File.Delete(logPath);
+                File.AppendAllText(logPath, entry);
             }
         }
         catch { }
@@ -292,7 +284,8 @@ class CtrlBlockerHelper
         {
             for (int i = 0; i < BlockHotkeys.Length; i++)
             {
-                if (relayDown[i] && BlockHotkeys[i].Vk == vk) { ReleaseRelay(i, why); break; }
+                // Ctrl and Ctrl+Shift hotkeys share one physical key; one real keyup clears both.
+                if (relayDown[i] && BlockHotkeys[i].Vk == vk) ReleaseRelay(i, why);
             }
         }
     }

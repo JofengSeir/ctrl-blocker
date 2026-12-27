@@ -5,7 +5,7 @@
   window.__ctrlBlockerPageApiInstalled = true;
   window.requestCtrlBlockerGameMode = function () {
     try {
-      window.dispatchEvent(new CustomEvent('ctrl-blocker:request-game-mode'));
+      // Use one bridge only; emitting both DOM and postMessage requests would send duplicates.
       window.postMessage({ type: 'ctrl-blocker:request-game-mode' }, '*');
       return true;
     } catch (_) {

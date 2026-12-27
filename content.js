@@ -19,6 +19,7 @@
 
   function shouldBlockKey(event) {
     if (!enabled || !gameActive || !event.ctrlKey) return false;
+    if (event.altKey || event.metaKey) return false;
     if (!GAME_KEY_CODES.has(event.code)) return false;
     if (typeof event.getModifierState === 'function' && event.getModifierState('AltGraph')) return false;
     return true;
@@ -171,12 +172,22 @@
     }
   }, true);
 
+  function clearRelayedCodes() {
+    if (!relayedCodes.size) return;
+    relayedCodes.clear();
+    try { chrome.runtime.sendMessage({ type: 'pageCtrlUp' }, () => { void chrome.runtime.lastError; }); } catch (_) {}
+  }
+  // A real keyup may never arrive after losing focus. Clear the dedupe set and helper relay bookkeeping.
+  window.addEventListener('blur', clearRelayedCodes, true);
+
   function relayBlockedKey(msg) {
     if (window.top !== window) return;
     if (!enabled) return; // background forwards only while this document is granted; avoid dropping the first press during approval
     if (msg.down !== true) return; // real keyup handles release; never synthesize a duplicate keyup
     const info = VK_KEY_MAP[msg.vk];
     if (!info) return;
+    // Different modifier hotkeys can fire for the same held physical key (for example Ctrl+W then Ctrl+Shift+W).
+    if (relayedCodes.has(info[0])) return;
     const time = Number(msg.time) || 0;
     if (time && lastKeyupAt[info[0]] && time < lastKeyupAt[info[0]]) return; // stale down after a newer real release
     const mods = Number(msg.mods) || 0;
@@ -233,7 +244,7 @@
   } catch (_) {}
 
   try {
-    chrome.runtime.sendMessage({ type: 'contentReady', version: chrome.runtime.getManifest().version, href: location.href }, () => { void chrome.runtime.lastError; });
+    chrome.runtime.sendMessage({ type: 'contentReady', version: chrome.runtime.getManifest().version }, () => { void chrome.runtime.lastError; });
   } catch (_) {}
 
   try {
