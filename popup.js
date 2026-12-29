@@ -23,6 +23,7 @@ function renderGrant(state) {
   if (granted) grantStatus.textContent = '当前页已开启';
   else if (requested) grantStatus.textContent = '网页请求开启';
   else if (state && state.origin) grantStatus.textContent = '当前页未开启';
+  else if (state && state.fileAccessMissing) grantStatus.textContent = '请允许访问文件网址';
   else grantStatus.textContent = '此页面不支持';
   enableSite.hidden = !(state && state.origin && !granted && !requested);
   allowGrant.hidden = !requested;

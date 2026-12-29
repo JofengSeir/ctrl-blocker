@@ -12,9 +12,15 @@ const CODE_TO_VK = {
   Digit6: 0x36, Digit7: 0x37, Digit8: 0x38, Digit9: 0x39
 };
 
-function getOrigin(url) {
+async function pageKey(url) {
   try {
     const u = new URL(url);
+    if (u.protocol === 'file:') {
+      // File origins serialize to "null". Bind the grant to this local path plus the top document ID.
+      if (u.host || !/^\/[a-z]:\/.*\.html?$/i.test(u.pathname)) return null;
+      if (!await chrome.extension.isAllowedFileSchemeAccess()) return null;
+      return 'file://' + u.pathname;
+    }
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
     return u.origin;
   } catch (_) {
@@ -67,8 +73,9 @@ async function syncBadge(tabId) {
 async function deriveState(tab, session, enabled) {
   const tabId = tab ? tab.id : null;
   const k = tabId === null ? null : String(tabId);
-  const origin = tab ? getOrigin(tab.url || '') : null;
+  const origin = tab ? await pageKey(tab.url || '') : null;
   const docId = k ? session.docs[k] : null;
+  const localHtml = !!tab && /^file:\/\/\/[a-z]:\/[^?#]*\.html?(?:[?#]|$)/i.test(tab.url || '');
   const grant = k ? session.grants[k] : null;
   const pending = k ? session.pending[k] : null;
   const lock = k ? session.locks[k] : null;
@@ -81,6 +88,7 @@ async function deriveState(tab, session, enabled) {
     tabId,
     granted,
     requested,
+    fileAccessMissing: localHtml && !origin,
     keyboardLocked,
     // The native helper only takes browser-reserved hotkeys while the grant is active
     // and Keyboard Lock is not already handling the fullscreen page.
@@ -249,15 +257,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   if (msg.type === 'requestSite') {
     if (!sender.tab || sender.frameId !== 0 || !sender.documentId) { sendResponse({ ok: false }); return false; }
-    const origin = getOrigin(sender.url || sender.tab.url || '');
-    if (!origin) { sendResponse({ ok: false }); return false; }
     const tabId = sender.tab.id;
     const senderDoc = sender.documentId;
     mutateSession(async (s) => {
+      const origin = await pageKey(sender.url || sender.tab.url || '');
+      if (!origin) return { ok: false };
       // The sender's documentId is only a claim; verify it against the browser's current top frame.
       const frame = await getTopFrame(tabId);
       if (!frame || frame.documentId !== senderDoc) return { ok: false };
-      if (frame.url && getOrigin(frame.url) !== origin) return { ok: false };
+      if (await pageKey(frame.url) !== origin) return { ok: false };
       const k = String(tabId);
       s.docs[k] = frame.documentId;
       // A new request always invalidates any older grant for this tab.
@@ -302,8 +310,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (!frame) return { ok: false };
       let tab = null;
       try { tab = await chrome.tabs.get(tabId); } catch (_) { tab = null; }
-      const origin = tab ? getOrigin(tab.url || '') : null;
-      if (!origin || (frame.url && getOrigin(frame.url) !== origin)) return { ok: false };
+      const origin = tab ? await pageKey(tab.url || '') : null;
+      if (!origin || (await pageKey(frame.url) !== origin)) return { ok: false };
       s.docs[k] = frame.documentId;
       s.grants[k] = { origin, documentId: frame.documentId, grantedAt: Date.now() };
       delete s.pending[k];
@@ -335,7 +343,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         if (!pending) return { ok: false };
         const frame = await getTopFrame(tabId);
         if (!frame || frame.documentId !== pending.documentId) return { ok: false };
-        if (frame.url && getOrigin(frame.url) !== pending.origin) return { ok: false };
+        if (await pageKey(frame.url) !== pending.origin) return { ok: false };
         s.docs[k] = frame.documentId;
         s.grants[k] = { origin: pending.origin, documentId: frame.documentId, grantedAt: Date.now() };
         delete s.pending[k];

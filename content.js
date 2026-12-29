@@ -2,6 +2,7 @@
 // Runs at document_start in every frame, but does nothing until this document is granted game mode.
 (() => {
   'use strict';
+  if (location.protocol === 'file:' && (location.host || !/^\/[a-z]:\/.*\.html?$/i.test(location.pathname))) return;
 
   let enabled = true;
   let gameActive = false;
@@ -117,7 +118,7 @@
   function requestGameMode() {
     if (window.top !== window) return;
     if (gameActive) return;
-    if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+    if (location.protocol !== 'http:' && location.protocol !== 'https:' && location.protocol !== 'file:') return;
     try {
       chrome.runtime.sendMessage({ type: 'requestSite' }, (response) => {
         if (chrome.runtime.lastError || !response || !response.ok) return;

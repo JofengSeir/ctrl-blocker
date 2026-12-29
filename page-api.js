@@ -1,6 +1,7 @@
 // Main-world page API. Browser pages call window.requestCtrlBlockerGameMode() to ask for web-game mode.
 (function () {
   'use strict';
+  if (location.protocol === 'file:' && (location.host || !/^\/[a-z]:\/.*\.html?$/i.test(location.pathname))) return;
   if (window.__ctrlBlockerPageApiInstalled) return;
   window.__ctrlBlockerPageApiInstalled = true;
   window.requestCtrlBlockerGameMode = function () {
